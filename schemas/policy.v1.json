@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/plengie/dependency-triage/schemas/policy.v1.json",
+  "title": "dependency-triage policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "update_levels"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "critical_packages": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "update_levels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "patch": { "$ref": "#/$defs/level" },
+        "minor": { "$ref": "#/$defs/level" },
+        "major": { "$ref": "#/$defs/level" },
+        "pre_1_0_minor": { "$ref": "#/$defs/level" },
+        "digest": { "$ref": "#/$defs/level" },
+        "unknown": { "$ref": "#/$defs/level" }
+      }
+    },
+    "dev_discount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 1
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failing_min_level": { "$ref": "#/$defs/level" },
+        "failing_raise_by": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "non_bot_commit_level": { "$ref": "#/$defs/level" },
+        "no_checks_raise_by": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "guards": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sensitive_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "sensitive_path_level": { "$ref": "#/$defs/level" },
+        "ignore_diff_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "medium_diff_lines": { "type": "integer", "minimum": 1 },
+        "high_diff_lines": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "epss_high_threshold": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "kev_level": { "$ref": "#/$defs/level" },
+        "high_epss_level": { "$ref": "#/$defs/level" }
+      }
+    }
+  },
+  "$defs": {
+    "level": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    }
+  }
+}

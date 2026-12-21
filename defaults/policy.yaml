@@ -1,0 +1,45 @@
+# Default org-wide policy for plengie/dependency-triage.
+# Caller repositories may override this by adding .github/dependency-triage.yaml
+# on their default branch.
+version: 1
+
+critical_packages:
+  - actions/create-github-app-token
+  - docker/login-action
+  - docker/build-push-action
+  - softprops/action-gh-release
+
+update_levels:
+  patch: low
+  minor: medium
+  major: high
+  pre_1_0_minor: high
+  digest: low
+  unknown: medium
+
+dev_discount: 1
+
+ci:
+  failing_min_level: medium
+  failing_raise_by: 1
+  non_bot_commit_level: high
+  no_checks_raise_by: 1
+
+guards:
+  sensitive_paths:
+    - ".github/workflows/**"
+    - "**/Dockerfile*"
+  sensitive_path_level: medium
+  ignore_diff_paths:
+    - "**/*.lock"
+    - "**/package-lock.json"
+    - "**/yarn.lock"
+    - "**/pnpm-lock.yaml"
+    - "**/go.sum"
+  medium_diff_lines: 75
+  high_diff_lines: 350
+
+security:
+  epss_high_threshold: 0.1
+  kev_level: medium
+  high_epss_level: medium
