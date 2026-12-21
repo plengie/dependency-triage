@@ -141,7 +141,7 @@ jobs:
           if [ -z "${DISCORD_WEBHOOK}" ]; then
             exit 0
           fi
-          payload=$(jq -nc --arg msg "**dependency-triage \`risk:high\`** — ${REPO}#${PR_NUMBER}: ${PR_TITLE}\n<${PR_URL}>" '{content: $msg, allowed_mentions: {parse: []}}')
+          payload=$(jq -nc --arg title "**dependency-triage \`risk:high\`** — ${REPO}#${PR_NUMBER}: ${PR_TITLE}" --arg url "<${PR_URL}>" '{content: ($title + "\n" + $url), allowed_mentions: {parse: []}}')
           curl -fsS -X POST -H "Content-Type: application/json" -d "${payload}" "${DISCORD_WEBHOOK}" >/dev/null
 
   failsafe:
