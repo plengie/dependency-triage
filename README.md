@@ -34,4 +34,3 @@ python3 -m pip install -e ".[dev]"
 pytest -v
 ```
 
-> Note: currently private while iterating; flip to public and tag `v1` before calling from external orgs without tokens.
