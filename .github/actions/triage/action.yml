@@ -1,0 +1,101 @@
+name: Dependency PR Triage Scorer
+description: >
+  Scores a Renovate or Dependabot PR against a caller policy (or built-in default),
+  optionally enriches referenced CVEs with CISA KEV + EPSS, and writes a JSON result
+  with risk level and Markdown comment. Read-only.
+
+inputs:
+  policy:
+    description: Local path to caller policy YAML (optional; falls back to defaults/policy.yaml).
+    required: false
+    default: ""
+  policy-display:
+    description: Policy path displayed in the PR comment.
+    required: false
+    default: defaults/policy.yaml
+  pr:
+    description: Path to PR JSON file.
+    required: true
+  files:
+    description: Path to changed files JSON array.
+    required: true
+  commits:
+    description: Path to commits JSON array.
+    required: true
+  checks:
+    description: Path to check runs JSON array.
+    required: true
+  bot-logins:
+    description: Comma-separated allowed bot logins.
+    required: false
+    default: renovate[bot],dependabot[bot]
+  enable-kev-epss:
+    description: Enrich referenced CVEs with CISA KEV and FIRST.org EPSS.
+    required: false
+    default: "true"
+  out:
+    description: Path to write output JSON result.
+    required: true
+
+outputs:
+  level:
+    description: Resulting risk level (low, medium, or high).
+    value: ${{ steps.score.outputs.level }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install scorer dependencies
+      id: deps
+      shell: bash
+      continue-on-error: true
+      run: python3 -m pip install --disable-pip-version-check --quiet jsonschema pyyaml
+
+    - name: Score PR
+      id: score
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        DEPS_OUTCOME: ${{ steps.deps.outcome }}
+        POLICY: ${{ inputs.policy }}
+        POLICY_DISPLAY: ${{ inputs.policy-display }}
+        PR_FILE: ${{ inputs.pr }}
+        FILES_FILE: ${{ inputs.files }}
+        COMMITS_FILE: ${{ inputs.commits }}
+        CHECKS_FILE: ${{ inputs.checks }}
+        BOT_LOGINS: ${{ inputs.bot-logins }}
+        ENABLE_KEV_EPSS: ${{ inputs.enable-kev-epss }}
+        OUT: ${{ inputs.out }}
+      run: |
+        set -uo pipefail
+        failsafe() {
+          jq -n --arg r "$1" --arg p "${POLICY_DISPLAY}" '{
+            level: "high", bot: "unknown", policy_source: $p,
+            updates: [], reasons: [], vuln_signals: [], failsafe_reason: $r,
+            comment: ("<!-- dependency-triage -->\n### Dependency triage: `risk:high`\n\n**Fail-safe:** rated `risk:high` because " + $r + ".\n\n_Shadow mode (advisory only — does not approve or merge)._")
+          }' > "${OUT}"
+        }
+        repo_root="$(cd "${ACTION_PATH}/../../.." && pwd)"
+        if [ "${DEPS_OUTCOME}" != "success" ]; then
+          failsafe "scorer dependencies failed to install"
+        else
+          EXTRA_ARGS=()
+          if [ -n "${POLICY}" ] && [ -f "${POLICY}" ]; then
+            EXTRA_ARGS+=(--policy "${POLICY}")
+          fi
+          if [ "${ENABLE_KEV_EPSS}" = "true" ]; then
+            EXTRA_ARGS+=(--enable-kev-epss)
+          fi
+          if ! PYTHONPATH="${repo_root}/src" python3 -m dep_triage.cli \
+                --policy-display "${POLICY_DISPLAY}" \
+                --pr "${PR_FILE}" \
+                --files "${FILES_FILE}" \
+                --commits "${COMMITS_FILE}" \
+                --checks "${CHECKS_FILE}" \
+                --bot-logins "${BOT_LOGINS}" \
+                --out "${OUT}" \
+                "${EXTRA_ARGS[@]}"; then
+            failsafe "scorer crashed"
+          fi
+        fi
+        echo "level=$(jq -r '.level' "${OUT}")" >> "$GITHUB_OUTPUT"
